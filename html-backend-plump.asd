@@ -1,5 +1,5 @@
 (defsystem "html-backend-plump"
-  :version "0.1.2"
+  :version "0.1.3"
   :description "html-protocol backend — Shinmera plump (lenient HTML)"
   :author "egao1980"
   :license "MIT"

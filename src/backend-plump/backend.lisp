@@ -114,7 +114,12 @@ the source keeps its first position and plump's (last) value."
     ((plump:comment-p node)
      (make-instance 'html-comment :data (plump:text node)))
     ((plump:textual-node-p node)
-     (make-instance 'html-text :data (plump:text node)))
+     ;; Plump gives an empty raw-text element (<script src=..></script>) one
+     ;; empty text child. An empty text node carries nothing: drop it, so
+     ;; the tree matches what html-protocol builds.
+     (let ((text (plump:text node)))
+       (when (plusp (length text))
+         (make-instance 'html-text :data text))))
     ((plump:element-p node)
      (make-html-element (plump:tag-name node)
                         :attributes (%attr-alist node)

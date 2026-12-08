@@ -91,3 +91,36 @@
           (plump:attribute el "x") "3")
     (ok (equal '("c" "m" "x")
                (mapcar #'car (html-backend-plump::%attr-alist el))))))
+
+;;; #8: element-text keeps document order.
+
+(deftest element-text-document-order
+  (let ((p (make-html-element
+            "p" :children (list (make-instance 'html-text :data "Uploaded ")
+                                (make-html-element
+                                 "time" :children (list (make-instance 'html-text :data "2 hours")
+                                                        (make-html-element
+                                                         "b" :children (list (make-instance 'html-text :data " ago")))))
+                                (make-instance 'html-text :data " · expires")))))
+    (ok (string= "Uploaded 2 hours ago · expires" (element-text p)))
+    (ok (string= "Uploaded 2 hours ago · expires"
+                 (element-text (make-html-document :children (list p)))))
+    (ok (string= "ab" (element-text
+                       (make-html-element "script"
+                                          :children (list (make-instance 'html-text :data "a")
+                                                          (make-instance 'html-text :data "b"))))))
+    (ok (string= "one two three"
+                 (element-text (parse "<div>one <i>two</i> three</div>"))))))
+
+;;; #7: empty raw-text elements parse with no children.
+
+(deftest-parametrize parse-empty-raw-text-no-children
+    ((source name)
+     ("<script src=\"/x.js\"></script>" "script")
+     ("<style></style>" "style")
+     ("<textarea></textarea>" "textarea")
+     ("<title></title>" "title")
+     ("<p></p>" "p"))
+  (let ((el (first (select (parse source) name))))
+    (ok el)
+    (ok (null (html-element-children el)))))

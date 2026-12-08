@@ -149,3 +149,41 @@
     (setf (element-attr e "ID") "x")
     (ok (equal '(("viewBox" . "0 0 1 1") ("id" . "x")) (html-element-attributes e)))
     (ok (string= "0 0 1 1" (element-attr e "viewbox")))))
+
+;;; #5: comment data cannot close the comment early.
+
+(defun %comment-doc (data)
+  (make-html-document
+   :children (list (make-html-element
+                    "div" :children (list (make-instance 'html-comment :data data))))))
+
+(defun %comment-body (s)
+  "Text between the first <!-- and the last -->, or NIL."
+  (let ((start (search "<!--" s))
+        (end (search "-->" s :from-end t)))
+    (and start end (subseq s (+ start 4) end))))
+
+(deftest-parametrize serialize-comment-neutralizes
+    ((data)
+     ("x --> <script>alert(1)</script> <!--")
+     ("x --!> <img src=x onerror=1>")
+     (">")
+     ("->")
+     ("a<!-")
+     ("a-")
+     ("<!-- nested")
+     ("---->"))
+  (let* ((s (serialize (%comment-doc data)))
+         (body (%comment-body s)))
+    (ok body)
+    (ng (search "--" body))
+    (ng (search "<!-" body :start2 (max 0 (- (length body) 3))))
+    (ng (and (plusp (length body)) (char= #\> (char body 0))))
+    (ng (search "->" body :end2 (min 2 (length body))))
+    ;; one comment open, one close, nothing after it but </div>
+    (ok (eql (search "<!--" s) (search "<!--" s :from-end t)))
+    (ok (string= "</div>" (subseq s (+ 3 (search "-->" s :from-end t)))))))
+
+(deftest serialize-comment-plain-unchanged
+  (ok (string= "<div><!-- a - b --></div>"
+               (serialize (%comment-doc " a - b ")))))
