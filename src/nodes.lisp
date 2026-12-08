@@ -148,7 +148,11 @@ spelling for a name in *SVG-CAMEL-CASE-ATTRIBUTES*, else lowercased."
 
 (defun element-text (node)
   "Concatenated descendant text. script/style stay opaque (their text children only)."
-  (labels ((walk (n acc)
+  (labels ((fold (children acc)
+             ;; Left fold: ACC holds the strings in reverse document order.
+             (reduce (lambda (acc child) (walk child acc)) children
+                     :initial-value acc))
+           (walk (n acc)
              (cond
                ((html-text-p n)
                 (cons (html-text-data n) acc))
@@ -158,10 +162,10 @@ spelling for a name in *SVG-CAMEL-CASE-ATTRIBUTES*, else lowercased."
                                              (remove-if-not #'html-text-p
                                                             (html-element-children n))))
                             acc)
-                    (reduce #'walk (html-element-children n)
-                            :initial-value acc :from-end t)))
+                    (fold (html-element-children n) acc)))
                ((html-document-p n)
-                (reduce #'walk (html-document-children n)
-                        :initial-value acc :from-end t))
+                (fold (html-document-children n) acc))
                (t acc))))
-    (apply #'concatenate 'string (nreverse (walk node nil)))))
+    (with-output-to-string (out)
+      (dolist (s (nreverse (walk node nil)))
+        (write-string s out)))))

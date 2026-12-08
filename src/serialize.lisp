@@ -18,6 +18,34 @@
                (#\< (write-string "&lt;" out))
                (t (write-char ch out))))))
 
+;;; Comment data. WHATWG HTML 13.1.6: comment text must not start with ">"
+;;; or "->", contain "<!--", "-->" or "--!>", or end with "<!-". Data that
+;;; breaks a rule would end the comment early and turn the rest into live
+;;; markup, so the serializer writes it in a safe form:
+;;;   - a space goes between any two adjacent dashes ("--" -> "- -"),
+;;;     which covers "<!--", "-->" and "--!>";
+;;;   - a leading ">" or "->" gets a space in front;
+;;;   - a trailing "-" gets a space after (covers "<!-" and a dash that
+;;;     would run into the closing "-->").
+;;; Data with no "--", no leading ">" or "->" and no trailing "-" is
+;;; written unchanged.
+
+(defun %write-comment-data (data stream)
+  (let ((data (if (stringp data) data (princ-to-string data)))
+        (prev nil))
+    (when (and (plusp (length data))
+               (or (char= #\> (char data 0))
+                   (and (>= (length data) 2)
+                        (string= "->" data :end2 2))))
+      (write-char #\Space stream))
+    (loop for ch across data
+          do (when (and (char= ch #\-) (eql prev #\-))
+               (write-char #\Space stream))
+             (write-char ch stream)
+             (setf prev ch))
+    (when (eql prev #\-)
+      (write-char #\Space stream))))
+
 (defun %write-attrs (element stream)
   (dolist (pair (html-element-attributes element))
     (format stream " ~A=\"~A\""
@@ -32,7 +60,9 @@
     (html-doctype
      (format stream "<!DOCTYPE ~A>" (html-doctype-name node)))
     (html-comment
-     (format stream "<!--~A-->" (html-comment-data node)))
+     (write-string "<!--" stream)
+     (%write-comment-data (html-comment-data node) stream)
+     (write-string "-->" stream))
     (html-text
      (write-string (%escape-text (html-text-data node)) stream))
     (html-element
