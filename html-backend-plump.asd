@@ -1,7 +1,7 @@
 (defsystem "html-backend-plump"
   :version "0.1.3"
   :description "html-protocol backend — Shinmera plump (lenient HTML)"
-  :author "egao1980"
+  :author "Nikolai Matiushev"
   :license "MIT"
   :depends-on ((:version "html-protocol" "0.1.2") "plump")
   :serial t

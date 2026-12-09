@@ -1,7 +1,7 @@
 (defsystem "html-protocol"
   :version "0.1.3"
   :description "CLOS HTML document + parse/serialize + tiny CSS select (stack-html)"
-  :author "egao1980"
+  :author "Nikolai Matiushev"
   :license "MIT"
   :depends-on ()
   :properties (:cl-repo (:ci (:with ("html-backend-plump"))))
