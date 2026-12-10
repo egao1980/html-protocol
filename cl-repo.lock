@@ -33,6 +33,6 @@
 ;;; the project files this lock was resolved from
 (:inputs
  (("html-backend-plump.asd"
-   "sha256:691f5e3f28e10c37db169ede237c3fc55b34f5ed229ec1d685edadf323ba7fc6")
+   "sha256:b73c01ee5d97b228742b1d671eff70dd0591896ab65c44d8f0a48fb95498612e")
   ("html-protocol.asd"
-   "sha256:d0aa31bc147c4fc4ca5d068f110161f44aa75d65a60db134f1d9dbdd658e6ed1")))
+   "sha256:fed5789594b8000f67dceae294d48d2ef0995bc848f2e626982f7f01895fa68a")))
