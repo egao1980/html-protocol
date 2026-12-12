@@ -51,6 +51,12 @@
            #:safe-html-string
            #:safe-url
            #:safe-url-p
-           #:safe-url-string))
+           #:safe-url-string
+           #:html-parse-issue
+           #:html-parse-issue-code
+           #:html-parse-issue-position
+           #:decode-character-references
+           #:character-reference-at
+           #:named-character-reference))
 
 (in-package #:html-protocol)
