@@ -2,18 +2,9 @@
 
 (defun escape-text (string &optional stream)
   "STRING with & < > written as character references, for text content.
-With STREAM: write there and return NIL; else return a new string."
-  (check-type string string)
-  (flet ((emit (out)
-           (loop for ch across string
-                 do (case ch
-                      (#\& (write-string "&amp;" out))
-                      (#\< (write-string "&lt;" out))
-                      (#\> (write-string "&gt;" out))
-                      (t (write-char ch out))))))
-    (if stream
-        (progn (emit stream) nil)
-        (with-output-to-string (out) (emit out)))))
+With STREAM: write there and return NIL; else return a new string.
+ENCODING-PROTOCOL:ENCODE-HTML."
+  (encoding-protocol:encode-html string :stream stream))
 
 (defun %escape-text (string)
   (escape-text string))
@@ -21,18 +12,8 @@ With STREAM: write there and return NIL; else return a new string."
 (defun escape-attribute (string &optional stream)
   "STRING with & \" < written as character references, for a double-quoted
 attribute value. With STREAM: write there and return NIL; else return a new
-string."
-  (check-type string string)
-  (flet ((emit (out)
-           (loop for ch across string
-                 do (case ch
-                      (#\& (write-string "&amp;" out))
-                      (#\" (write-string "&quot;" out))
-                      (#\< (write-string "&lt;" out))
-                      (t (write-char ch out))))))
-    (if stream
-        (progn (emit stream) nil)
-        (with-output-to-string (out) (emit out)))))
+string. ENCODING-PROTOCOL:ENCODE-HTML with :ATTRIBUTE T."
+  (encoding-protocol:encode-html string :attribute t :stream stream))
 
 (defun %escape-attr (string)
   (escape-attribute (if (stringp string) string (princ-to-string string))))

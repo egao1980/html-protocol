@@ -1,8 +1,8 @@
 (in-package #:html-protocol/tests)
 
-;;; 0.4.0: character references (#15), the WHATWG tokenizer rules.
-;;; Corpora: data/entities.json (every entry) and the html5lib tokenizer
-;;; tests (tests/data/html5lib, see data/NOTICE).
+;;; 0.4.0: character references (#15), the WHATWG tokenizer rules. 0.5.0
+;;; (#18): the decoder is encoding-protocol's :html family; the WHATWG table
+;;; and html5lib corpora are tested there. These cases check the wrappers.
 
 (defun issue-codes (thunk)
   "(values RESULT CODES): THUNK's value and the codes of the parse issues it
@@ -11,18 +11,6 @@ signalled, in order."
     (handler-bind ((html-parse-issue
                      (lambda (c) (push (html-parse-issue-code c) codes))))
       (values (funcall thunk) (nreverse codes)))))
-
-(defun data-file (name)
-  (asdf:system-relative-pathname "html-protocol" name))
-
-(defun read-json (name)
-  ;; yason: jzon 1.1.4 joins surrogate pairs from \ud840 up wrongly
-  (let ((json-protocol:*json-backend* (json-backend-yason:make-yason-backend)))
-    (json-protocol:decode
-     (uiop:read-file-string (data-file name) :external-format :utf-8))))
-
-(defun json-key (table key)
-  (gethash key table))
 
 (deftest-parametrize decode-text
     ((input expected codes)
@@ -107,86 +95,12 @@ signalled, in order."
   (ok (null (named-character-reference "lang")))
   (ok (string= "⟨" (named-character-reference "lang;"))))
 
-;;; Every entry of the WHATWG table.
-
-(deftest whatwg-entities-json
-  (let ((table (read-json "data/entities.json"))
-        (count 0) (bad '()))
-    (maphash
-     (lambda (key entry)
-       (incf count)
-       (let* ((expected (json-key entry "characters"))
-              (points (coerce (json-key entry "codepoints") 'list))
-              (legacy (char/= #\; (char key (1- (length key))))))
-         (multiple-value-bind (text codes)
-             (issue-codes (lambda () (decode-character-references key)))
-           (unless (and (string= expected text)
-                        (equal points (map 'list #'char-code text))
-                        (string= expected (named-character-reference (subseq key 1)))
-                        (equal codes (if legacy
-                                         '(:missing-semicolon-after-character-reference)
-                                         '()))
-                        ;; attribute mode: a legacy name before = stays
-                        (or (not legacy)
-                            (string= (concatenate 'string key "=")
-                                     (decode-character-references
-                                      (concatenate 'string key "=") :attribute t))))
-             (push key bad)))))
-     table)
-    (ok (= 2231 count))
-    (ok (null bad) (format nil "~D of ~D agree; first bad: ~S"
-                           (- count (length bad)) count (first bad)))))
+(deftest parse-issue-is-encoding-protocol-condition
+  (ok (eq 'html-protocol:html-parse-issue 'encoding-protocol:html-parse-issue))
+  (ok (eq :missing-semicolon-after-character-reference
+          (handler-case (progn (encoding-protocol:decode "&amp" :encoding :html) nil)
+            (html-protocol:html-parse-issue (c) (html-parse-issue-code c))))
+      "handler-bind on stack-html:html-parse-issue sees encoding-protocol's decoder"))
 
 ;;; html5lib tokenizer tests. A Data state case whose output is characters
 ;;; decodes in text mode; a <h a=VALUE> case decodes VALUE in attribute mode.
-;;; Only the character-reference parse errors are compared.
-
-(defun html5lib-case (test)
-  "(values INPUT ATTRIBUTE-P EXPECTED CODES) for TEST, or NIL when it is
-neither shape."
-  (let* ((input (json-key test "input"))
-         (output (coerce (json-key test "output") 'list))
-         (codes (loop for e across (or (json-key test "errors") #())
-                      for code = (json-key e "code")
-                      when (search "character-reference" code)
-                        collect (intern (string-upcase code) :keyword))))
-    (cond
-      ((every (lambda (token) (equal "Character" (aref token 0))) output)
-       (values input nil
-               (apply #'concatenate 'string
-                      (mapcar (lambda (token) (aref token 1)) output))
-               codes))
-      ((and (= 1 (length output))
-            (equal "StartTag" (aref (first output) 0))
-            (eql 0 (search "<h a=" input)))
-       (let* ((value (subseq input 5 (1- (length input))))
-              (quoted (and (plusp (length value))
-                           (member (char value 0) '(#\" #\')))))
-         (values (if quoted (subseq value 1 (1- (length value))) value)
-                 t
-                 (json-key (aref (first output) 2) "a")
-                 codes))))))
-
-(defun check-html5lib (file)
-  (let ((tests (json-key (read-json file) "tests"))
-        (count 0) (bad '()))
-    (loop for test across tests
-          do (multiple-value-bind (input attribute-p expected codes) (html5lib-case test)
-               (when input
-                 (incf count)
-                 (multiple-value-bind (text issues)
-                     (issue-codes (lambda ()
-                                    (decode-character-references input :attribute attribute-p)))
-                   (unless (and (string= expected text) (equal codes issues))
-                     (push (json-key test "description") bad))))))
-    (values count (length tests) bad)))
-
-(deftest-parametrize html5lib-tokenizer
-    ((file) :ids ("entities" "numeric" "named")
-     ("tests/data/html5lib/entities.test")
-     ("tests/data/html5lib/numericEntities.test")
-     ("tests/data/html5lib/namedEntities.test"))
-  (multiple-value-bind (count total bad) (check-html5lib file)
-    (ok (= count total) (format nil "~D of ~D cases have a known shape" count total))
-    (ok (null bad) (format nil "~A: ~D of ~D agree; first bad: ~S"
-                           file (- count (length bad)) count (first bad)))))

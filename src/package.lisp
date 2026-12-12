@@ -1,6 +1,12 @@
 (defpackage #:html-protocol
   (:use #:cl)
   (:nicknames #:stack-html)
+  ;; 0.5.0: character references live in encoding-protocol. The condition is
+  ;; its symbol, so handler-bind on stack-html:html-parse-issue sees it.
+  (:import-from #:encoding-protocol
+                #:html-parse-issue
+                #:html-parse-issue-code
+                #:html-parse-issue-position)
   (:export #:html-error
            #:html-parse-error
            #:html-encode-error
