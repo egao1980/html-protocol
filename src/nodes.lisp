@@ -41,6 +41,20 @@
 (defun html-doctype-p (object)
   (typep object 'html-doctype))
 
+(defclass safe-html (html-node)
+  ((string :initarg :string :reader safe-html-string :type string))
+  (:documentation "Markup trusted as is: serializers and escaping emitters
+write its string verbatim. Not text: ELEMENT-TEXT skips it."))
+
+(defun safe-html (markup)
+  "MARKUP (a string) as a SAFE-HTML value; a SAFE-HTML value is returned as is."
+  (etypecase markup
+    (safe-html markup)
+    (string (make-instance 'safe-html :string markup))))
+
+(defun safe-html-p (object)
+  (typep object 'safe-html))
+
 (defun make-html-document (&key children)
   (make-instance 'html-document :children children))
 
