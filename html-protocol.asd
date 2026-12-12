@@ -19,8 +19,7 @@
 
 (defsystem "html-protocol/tests"
   :depends-on ("html-protocol" "html-backend-plump" (:version "rove" "0.11.1")
-               ;; yason: jzon 1.1.4 decodes surrogate pairs from \ud840 up wrongly
-               "json-protocol" "json-backend-yason")
+               "json-protocol" (:version "json-backend-jzon" "0.3.2"))
   :pathname "tests"
   :serial t
   :components ((:file "package")

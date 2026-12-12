@@ -16,10 +16,8 @@ signalled, in order."
   (asdf:system-relative-pathname "html-protocol" name))
 
 (defun read-json (name)
-  ;; yason: jzon 1.1.4 joins surrogate pairs from \ud840 up wrongly
-  (let ((json-protocol:*json-backend* (json-backend-yason:make-yason-backend)))
-    (json-protocol:decode
-     (uiop:read-file-string (data-file name) :external-format :utf-8))))
+  (json-protocol:decode
+   (uiop:read-file-string (data-file name) :external-format :utf-8)))
 
 (defun json-key (table key)
   (gethash key table))
