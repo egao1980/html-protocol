@@ -4,7 +4,7 @@ Lenient **HTML** parse / serialize / query for [cl-stack](https://github.com/ega
 
 | System | Role | OCI |
 |--------|------|-----|
-| `html-protocol` (`stack-html`) | CLOS nodes, `parse` / `serialize`, tiny CSS `select`, `escape-text` / `escape-attribute`, `safe-html`, `safe-url`, `decode-character-references` | **0.4.0** |
+| `html-protocol` (`stack-html`) | CLOS nodes, `parse` / `serialize`, tiny CSS `select`, `escape-text` / `escape-attribute`, `safe-html`, `safe-url`, `decode-character-references` | **0.5.0** |
 | `html-backend-plump` | Default — [plump](https://shinmera.com/docs/plump/) | **0.1.3** |
 
 **CSS/JS stay opaque text.** `<style>` / `<script>` / `style=` / `href` / `src` are not interpreted. No cascade, no VM. `select` is a tree match (`tag`, `#id`, `.class`, descendant, `>`).
@@ -27,7 +27,7 @@ Lenient **HTML** parse / serialize / query for [cl-stack](https://github.com/ega
 (stack-html:decode-character-references "?a=1&copy=2" :attribute t) ; unchanged
 ```
 
-The table is generated from `data/entities.json` (WHATWG, CC BY 4.0) by `tools/gen-entities.py`; tests check every entry and the html5lib tokenizer character-reference cases (`tests/data/html5lib`, MIT). See `data/NOTICE`.
+Since 0.5.0 these functions, `escape-text` and `escape-attribute` are thin wrappers over [encoding-protocol](https://github.com/egao1980/encoding-protocol)'s `:html` / `:html-attribute` family (`decode-html`, `encode-html`, `html-character-reference-at`, `html-named-character-reference`). `html-parse-issue` and its readers are encoding-protocol's symbols, re-exported, so a handler on `stack-html:html-parse-issue` sees issues from either API. The WHATWG table, the html5lib corpora and their tests live there.
 
 **Parse drops empty text nodes**, so `<script src="x.js"></script>` has no children.
 
