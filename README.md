@@ -4,7 +4,7 @@ Lenient **HTML** parse / serialize / query for [cl-stack](https://github.com/ega
 
 | System | Role | OCI |
 |--------|------|-----|
-| `html-protocol` (`stack-html`) | CLOS nodes, `parse` / `serialize`, tiny CSS `select`, `escape-text` / `escape-attribute`, `safe-html`, `safe-url` | **0.3.0** |
+| `html-protocol` (`stack-html`) | CLOS nodes, `parse` / `serialize`, tiny CSS `select`, `escape-text` / `escape-attribute`, `safe-html`, `safe-url`, `decode-character-references` | **0.4.0** |
 | `html-backend-plump` | Default — [plump](https://shinmera.com/docs/plump/) | **0.1.3** |
 
 **CSS/JS stay opaque text.** `<style>` / `<script>` / `style=` / `href` / `src` are not interpreted. No cascade, no VM. `select` is a tree match (`tag`, `#id`, `.class`, descendant, `>`).
@@ -19,6 +19,15 @@ Lenient **HTML** parse / serialize / query for [cl-stack](https://github.com/ega
 (stack-html:escape-text "a<b")            ; "a&lt;b"
 (stack-html:safe-html-string (stack-html:safe-html "<em>ok</em>"))
 ```
+
+**Character references (0.4.0).** `(decode-character-references s &key attribute start end)` decodes named (the full WHATWG table, legacy names without `;`), decimal and hex references by the WHATWG tokenizer rules. `:attribute t` applies the attribute-value rule: a legacy name followed by `=` or an alphanumeric stays as written (`?a=1&copy=2`). Parse errors are signalled as `html-parse-issue` (a condition, not an error: unhandled, decoding goes on; `html-parse-issue-code` is the spec code as a keyword). `(character-reference-at s i)` reads one reference at the `&` at `i`: `(values decoded next)` or `nil`. `(named-character-reference "amp;")` looks up the table.
+
+```lisp
+(stack-html:decode-character-references "a &amp; b &#x3C; &notin;")   ; "a & b < ∉"
+(stack-html:decode-character-references "?a=1&copy=2" :attribute t) ; unchanged
+```
+
+The table is generated from `data/entities.json` (WHATWG, CC BY 4.0) by `tools/gen-entities.py`; tests check every entry and the html5lib tokenizer character-reference cases (`tests/data/html5lib`, MIT). See `data/NOTICE`.
 
 **Parse drops empty text nodes**, so `<script src="x.js"></script>` has no children.
 
