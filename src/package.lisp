@@ -43,6 +43,11 @@
            #:opaque-text-element-p
            #:void-element-p
 
-           #:select))
+           #:select
+           #:escape-text
+           #:escape-attribute
+           #:safe-html
+           #:safe-html-p
+           #:safe-html-string))
 
 (in-package #:html-protocol)

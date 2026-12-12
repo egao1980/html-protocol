@@ -1,5 +1,5 @@
 (defsystem "html-protocol"
-  :version "0.1.3"
+  :version "0.2.0"
   :description "CLOS HTML document + parse/serialize + tiny CSS select (stack-html)"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -22,7 +22,8 @@
   :components ((:file "package")
                (:file "parse-test")
                (:file "serialize-test")
-               (:file "select-test"))
+               (:file "select-test")
+               (:file "escape-test"))
   :perform (test-op (o c)
              (unless (symbol-call :rove :run c)
                (error "tests failed for ~A" (component-name c)))))

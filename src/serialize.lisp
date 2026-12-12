@@ -1,22 +1,41 @@
 (in-package #:html-protocol)
 
+(defun escape-text (string &optional stream)
+  "STRING with & < > written as character references, for text content.
+With STREAM: write there and return NIL; else return a new string."
+  (check-type string string)
+  (flet ((emit (out)
+           (loop for ch across string
+                 do (case ch
+                      (#\& (write-string "&amp;" out))
+                      (#\< (write-string "&lt;" out))
+                      (#\> (write-string "&gt;" out))
+                      (t (write-char ch out))))))
+    (if stream
+        (progn (emit stream) nil)
+        (with-output-to-string (out) (emit out)))))
+
 (defun %escape-text (string)
-  (with-output-to-string (out)
-    (loop for ch across string
-          do (case ch
-               (#\& (write-string "&amp;" out))
-               (#\< (write-string "&lt;" out))
-               (#\> (write-string "&gt;" out))
-               (t (write-char ch out))))))
+  (escape-text string))
+
+(defun escape-attribute (string &optional stream)
+  "STRING with & \" < written as character references, for a double-quoted
+attribute value. With STREAM: write there and return NIL; else return a new
+string."
+  (check-type string string)
+  (flet ((emit (out)
+           (loop for ch across string
+                 do (case ch
+                      (#\& (write-string "&amp;" out))
+                      (#\" (write-string "&quot;" out))
+                      (#\< (write-string "&lt;" out))
+                      (t (write-char ch out))))))
+    (if stream
+        (progn (emit stream) nil)
+        (with-output-to-string (out) (emit out)))))
 
 (defun %escape-attr (string)
-  (with-output-to-string (out)
-    (loop for ch across (if (stringp string) string (princ-to-string string))
-          do (case ch
-               (#\& (write-string "&amp;" out))
-               (#\" (write-string "&quot;" out))
-               (#\< (write-string "&lt;" out))
-               (t (write-char ch out))))))
+  (escape-attribute (if (stringp string) string (princ-to-string string))))
 
 ;;; Comment data. WHATWG HTML 13.1.6: comment text must not start with ">"
 ;;; or "->", contain "<!--", "-->" or "--!>", or end with "<!-". Data that
@@ -82,7 +101,9 @@
                (write-string (html-text-data child) stream))
               (t
                (%serialize-node child stream))))
-          (format stream "</~A>" name)))))))
+          (format stream "</~A>" name)))))
+    (safe-html
+     (write-string (safe-html-string node) stream))))
 
 (defun serialize-document (document &key stream)
   "Serialize DOCUMENT to a string, or STREAM."
