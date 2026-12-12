@@ -55,6 +55,25 @@ write its string verbatim. Not text: ELEMENT-TEXT skips it."))
 (defun safe-html-p (object)
   (typep object 'safe-html))
 
+(defclass safe-url ()
+  ((string :initarg :string :reader safe-url-string :type string))
+  (:documentation "A URL trusted as is (0.3.0): template emitters skip their
+scheme check for it (javascript:, data: ...). Still escaped as attribute text.
+A plain value, not an HTML-NODE."))
+
+(defmethod print-object ((url safe-url) stream)
+  (print-unreadable-object (url stream :type t)
+    (prin1 (safe-url-string url) stream)))
+
+(defun safe-url (url)
+  "URL (a string) as a SAFE-URL value; a SAFE-URL value is returned as is."
+  (etypecase url
+    (safe-url url)
+    (string (make-instance 'safe-url :string url))))
+
+(defun safe-url-p (object)
+  (typep object 'safe-url))
+
 (defun make-html-document (&key children)
   (make-instance 'html-document :children children))
 

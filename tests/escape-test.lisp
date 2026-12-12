@@ -36,6 +36,21 @@
     (ng (safe-html-p "<b>hi</b>"))
     (ok (signals (safe-html 42) 'type-error))))
 
+;;; 0.3.0: safe-url, a URL trusted as is (template emitters skip their scheme
+;;; check for it). A plain value, not a node: it never sits in a tree.
+
+(deftest safe-url-value
+  (let ((u (safe-url "javascript:void(0)")))
+    (ok (safe-url-p u))
+    (ng (typep u 'html-node))
+    (ng (safe-html-p u))
+    (ok (string= "javascript:void(0)" (safe-url-string u)))
+    (ok (eq u (safe-url u)) "a safe-url value is returned as is")
+    (ng (safe-url-p "https://example.com"))
+    (ng (safe-url-p (safe-html "x")))
+    (ok (signals (safe-url 42) 'type-error))
+    (ok (signals (safe-url (safe-html "x")) 'type-error))))
+
 (deftest safe-html-serializes-verbatim
   (ok (string= "<p>a <b>&amp;</b> &lt;i&gt;</p>"
                (serialize (make-html-document
