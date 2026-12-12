@@ -48,6 +48,9 @@
            #:escape-attribute
            #:safe-html
            #:safe-html-p
-           #:safe-html-string))
+           #:safe-html-string
+           #:safe-url
+           #:safe-url-p
+           #:safe-url-string))
 
 (in-package #:html-protocol)
