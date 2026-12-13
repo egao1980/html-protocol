@@ -1,5 +1,5 @@
 (defsystem "html-protocol"
-  :version "0.5.0"
+  :version "0.6.0"
   :description "CLOS HTML document + parse/serialize + tiny CSS select (stack-html)"
   :author "Nikolai Matiushev"
   :license "MIT"
