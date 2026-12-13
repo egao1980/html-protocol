@@ -13,11 +13,13 @@ on:
         required: false
         default: ""
         type: string
-      version:
-        description: "OCI tag (empty → each .asd :version)"
+      # No `version` input: one tag for every matrix leg is wrong (#17).
+      # Each system publishes its own .asd :version.
+      force:
+        description: "Push even when the registry already has the version"
         required: false
-        default: ""
-        type: string
+        default: false
+        type: boolean
       packager_version:
         description: "Packager image version"
         required: false
@@ -35,7 +37,7 @@ jobs:
     with:
       system: ${{ matrix.system }}
       ref: ${{ inputs.ref }}
-      version: ${{ inputs.version }}
+      force: ${{ inputs.force }}
       packager-version: ${{ inputs.packager_version }}
     permissions:
       contents: read
