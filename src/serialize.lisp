@@ -46,11 +46,20 @@ string. ENCODING-PROTOCOL:ENCODE-HTML with :ATTRIBUTE T."
     (when (eql prev #\-)
       (write-char #\Space stream))))
 
+(defun %write-attr-value (value stream)
+  "Write attribute VALUE: as is when SAFE-IN-CONTEXT-P :attribute; a safe value
+not safe there has its string escaped; anything else as before."
+  (cond ((safe-in-context-p value :attribute)
+         (write-string (safe-value-string value) stream))
+        ((typep value '(or safe-html safe-attribute safe-url))
+         (escape-attribute (safe-value-string value) stream))
+        (t (write-string (%escape-attr value) stream))))
+
 (defun %write-attrs (element stream)
   (dolist (pair (html-element-attributes element))
-    (format stream " ~A=\"~A\""
-            (car pair)
-            (%escape-attr (cdr pair)))))
+    (format stream " ~A=\"" (car pair))
+    (%write-attr-value (cdr pair) stream)
+    (write-char #\" stream)))
 
 (defun %serialize-node (node stream)
   (etypecase node

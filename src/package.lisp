@@ -58,6 +58,18 @@
            #:safe-url
            #:safe-url-p
            #:safe-url-string
+
+           ;; 0.6.0: safe values by context (template-backend-html#13)
+           #:safe-in-context-p
+           #:safe-markup
+           #:safe-markup-p
+           #:safe-attribute
+           #:safe-attribute-p
+           #:safe-attribute-string
+           #:safe-value-string
+           #:escape-markup
+           #:markup-concat
+
            #:html-parse-issue
            #:html-parse-issue-code
            #:html-parse-issue-position

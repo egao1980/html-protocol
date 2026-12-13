@@ -4,7 +4,7 @@ Lenient **HTML** parse / serialize / query for [cl-stack](https://github.com/ega
 
 | System | Role | OCI |
 |--------|------|-----|
-| `html-protocol` (`stack-html`) | CLOS nodes, `parse` / `serialize`, tiny CSS `select`, `escape-text` / `escape-attribute`, `safe-html`, `safe-url`, `decode-character-references` | **0.5.0** |
+| `html-protocol` (`stack-html`) | CLOS nodes, `parse` / `serialize`, tiny CSS `select`, `escape-text` / `escape-attribute`, `safe-html`, `safe-url`, `safe-markup`, `safe-attribute`, `safe-in-context-p`, `escape-markup`, `markup-concat`, `decode-character-references` | **0.6.0** |
 | `html-backend-plump` | Default — [plump](https://shinmera.com/docs/plump/) | **0.1.3** |
 
 **CSS/JS stay opaque text.** `<style>` / `<script>` / `style=` / `href` / `src` are not interpreted. No cascade, no VM. `select` is a tree match (`tag`, `#id`, `.class`, descendant, `>`).
@@ -18,6 +18,13 @@ Lenient **HTML** parse / serialize / query for [cl-stack](https://github.com/ega
 ```lisp
 (stack-html:escape-text "a<b")            ; "a&lt;b"
 (stack-html:safe-html-string (stack-html:safe-html "<em>ok</em>"))
+```
+
+**Safe values by context (0.6.0).** A safe value says where it may be written as is: `(safe-in-context-p value context)` (contexts `:text`, `:attribute`, `:url`; default `nil`) is the one extension point. `safe-html` is `:text` only, `safe-markup` (a `safe-html` subclass) is `:text` and `:attribute`, `safe-attribute` is `:attribute` only, `safe-url` is `:url` only. `serialize` writes an attribute value as is when the GF says `:attribute`; any other safe value has its string escaped. `(escape-markup s)` is markupsafe's `escape` (encoding-protocol `encode-html :quotes t`); `(markup-concat &rest parts)` joins strings and safe values and keeps the contexts all parts share. `safe-value-string` reads any safe value's string. Extend with a subclass plus a `safe-in-context-p` method.
+
+```lisp
+(stack-html:escape-markup "<a href=\"x\">")                ; safe-markup "&lt;a href=&#34;x&#34;&gt;"
+(stack-html:markup-concat (stack-html:safe-markup "<b>") "\"&") ; safe-markup "<b>&#34;&amp;"
 ```
 
 **Character references (0.4.0).** `(decode-character-references s &key attribute start end)` decodes named (the full WHATWG table, legacy names without `;`), decimal and hex references by the WHATWG tokenizer rules. `:attribute t` applies the attribute-value rule: a legacy name followed by `=` or an alphanumeric stays as written (`?a=1&copy=2`). Parse errors are signalled as `html-parse-issue` (a condition, not an error: unhandled, decoding goes on; `html-parse-issue-code` is the spec code as a keyword). `(character-reference-at s i)` reads one reference at the `&` at `i`: `(values decoded next)` or `nil`. `(named-character-reference "amp;")` looks up the table.

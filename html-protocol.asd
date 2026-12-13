@@ -1,16 +1,18 @@
 (defsystem "html-protocol"
-  :version "0.5.0"
+  :version "0.6.0"
   :description "CLOS HTML document + parse/serialize + tiny CSS select (stack-html)"
   :author "Nikolai Matiushev"
   :license "MIT"
-  :depends-on (;; character references and escaping (:html family)
-               (:version "encoding-protocol" "0.10.0"))
+  :depends-on (;; character references and escaping (:html family);
+               ;; 0.11.0: encode-html :quotes (escape-markup)
+               (:version "encoding-protocol" "0.11.0"))
   :properties (:cl-repo (:ci (:with ("html-backend-plump"))))
   :serial t
   :pathname "src"
   :components ((:file "package")
                (:file "conditions")
                (:file "nodes")
+               (:file "context")
                (:file "serialize")
                (:file "charref")
                (:file "select")
@@ -26,7 +28,8 @@
                (:file "serialize-test")
                (:file "select-test")
                (:file "escape-test")
-               (:file "charref-test"))
+               (:file "charref-test")
+               (:file "context-test"))
   :perform (test-op (o c)
-             (unless (symbol-call :rove :run c)
-               (error "tests failed for ~A" (component-name c)))))
+                    (unless (symbol-call :rove :run c)
+                      (error "tests failed for ~A" (component-name c)))))
