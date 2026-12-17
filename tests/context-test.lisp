@@ -43,7 +43,7 @@ and in a user context :css."))
 ;;; Version
 
 (deftest context-version
-  (ok (string= "0.6.0" (asdf:component-version (asdf:find-system "html-protocol")))))
+  (ok (asdf:version-satisfies (asdf:find-system "html-protocol") "0.6.0")))
 
 ;;; The generic function: built-in answers and the NIL default.
 

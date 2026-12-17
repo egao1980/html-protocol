@@ -3,6 +3,11 @@
 (defvar *html-backend* nil
   "Current HTML backend object.")
 
+(defvar *max-nesting-depth* 512
+  "Deepest element nesting PARSE accepts; deeper input signals
+HTML-PARSE-ERROR. Bounds the stack a backend and the tree walkers use (512
+is the depth Blink's tree builder allows).")
+
 (defgeneric backend-parse (backend source &key)
   (:documentation "Parse SOURCE (string, octets, stream, pathname) to html-document."))
 

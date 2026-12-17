@@ -75,6 +75,8 @@
            #:html-parse-issue-position
            #:decode-character-references
            #:character-reference-at
-           #:named-character-reference))
+           #:named-character-reference
+           #:valid-html-name-p
+           #:*max-nesting-depth*))
 
 (in-package #:html-protocol)

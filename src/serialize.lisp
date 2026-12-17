@@ -57,9 +57,42 @@ not safe there has its string escaped; anything else as before."
 
 (defun %write-attrs (element stream)
   (dolist (pair (html-element-attributes element))
-    (format stream " ~A=\"" (car pair))
+    (write-char #\Space stream)
+    (write-string (%check-name (car pair) "attribute") stream)
+    (write-string "=\"" stream)
     (%write-attr-value (cdr pair) stream)
     (write-char #\" stream)))
+
+;;; Doctype. The name slot also holds a legacy doctype's public and system
+;;; ids (spaces and quotes), so only what ends the doctype early is refused.
+
+(defun %check-doctype-name (name)
+  (unless (and (stringp name)
+               (notany (lambda (c) (or (find c "<>") (char= c (code-char 0))))
+                       name))
+    (error 'html-encode-error
+           :message (format nil "invalid doctype name ~S" name)))
+  name)
+
+;;; Raw text. The text of script / style is written as is, so text that
+;;; would end the element early cannot be written: "</" + its name (any
+;;; case), and in script "<!--" followed later by "<script", which puts the
+;;; tokenizer in the double-escaped state where "</script>" no longer ends
+;;; the element. Checked on the joined text of all text children.
+
+(defun %check-opaque-text (name children)
+  (let ((text (with-output-to-string (out)
+                (dolist (child children)
+                  (when (html-text-p child)
+                    (write-string (html-text-data child) out))))))
+    (when (or (search (concatenate 'string "</" name) text :test #'char-equal)
+              (and (string-equal name "script")
+                   (let ((open (search "<!--" text)))
+                     (and open (search "<script" text :start2 open
+                                                      :test #'char-equal)))))
+      (error 'html-encode-error
+             :message (format nil "~A text would end the element early: ~S"
+                              name text)))))
 
 (defun %serialize-node (node stream)
   (etypecase node
@@ -67,7 +100,7 @@ not safe there has its string escaped; anything else as before."
      (dolist (child (html-document-children node))
        (%serialize-node child stream)))
     (html-doctype
-     (format stream "<!DOCTYPE ~A>" (html-doctype-name node)))
+     (format stream "<!DOCTYPE ~A>" (%check-doctype-name (html-doctype-name node))))
     (html-comment
      (write-string "<!--" stream)
      (%write-comment-data (html-comment-data node) stream)
@@ -75,8 +108,10 @@ not safe there has its string escaped; anything else as before."
     (html-text
      (write-string (%escape-text (html-text-data node)) stream))
     (html-element
-     (let ((name (html-element-name node))
+     (let ((name (%check-name (html-element-name node) "element"))
            (opaque (opaque-text-element-p node)))
+       (when opaque
+         (%check-opaque-text name (html-element-children node)))
        (write-char #\< stream)
        (write-string name stream)
        (%write-attrs node stream)

@@ -97,28 +97,47 @@
     ((html-element-p node) (remove-if-not #'html-element-p (html-element-children node)))
     (t nil)))
 
-(defun %walk-descendants (node fn)
-  (dolist (child (%element-children node))
-    (funcall fn child)
-    (%walk-descendants child fn)))
+;;; Matching runs left to right over sets: REACHED holds the elements the
+;;; compounds so far matched (at first NODE itself). One pass over the tree per
+;;; compound finds the elements whose parent (child combinator) or some
+;;; ancestor (descendant combinator) is in REACHED and that match the next
+;;; compound. So each step is linear in the tree, the result is in document
+;;; order with no duplicates, and the walk uses an explicit stack (no
+;;; recursion per nesting level).
+
+(defun %select-step (root reached combinator sel)
+  "Elements under ROOT, in document order, that match SEL and whose parent
+(COMBINATOR :child) or some ancestor (:descendant) is in REACHED (an EQ hash
+set)."
+  (let ((out nil)
+        (stack nil))
+    (labels ((push-children (node ancestor-reached)
+               ;; Entries (element parent-in-reached-p ancestor-in-reached-p),
+               ;; pushed last child first so the first child is popped first.
+               (let ((parent-reached (and (gethash node reached) t)))
+                 (dolist (child (reverse (%element-children node)))
+                   (push (list child parent-reached
+                               (or ancestor-reached parent-reached))
+                         stack)))))
+      (push-children root nil)
+      (loop while stack
+            do (destructuring-bind (element parent-reached ancestor-reached)
+                   (pop stack)
+                 (when (and (if (eq combinator :child)
+                                parent-reached
+                                ancestor-reached)
+                            (%match-simple element sel))
+                   (push element out))
+                 (push-children element ancestor-reached))))
+    (nreverse out)))
 
 (defun select (node selector)
-  "Return html-elements under NODE matching SELECTOR (string)."
-  (let ((parts (parse-selector selector))
-        (acc nil))
-    (labels ((walk-sel (current remaining)
-               (when remaining
-                 (destructuring-bind (sel . comb) (car remaining)
-                   (let ((rest (cdr remaining))
-                         (cands (if (eq comb :child)
-                                    (%element-children current)
-                                    (let ((out nil))
-                                      (%walk-descendants current (lambda (e) (push e out)))
-                                      (nreverse out)))))
-                     (dolist (el cands)
-                       (when (%match-simple el sel)
-                         (if rest
-                             (walk-sel el rest)
-                             (push el acc)))))))))
-      (walk-sel node parts)
-      (delete-duplicates (nreverse acc) :test #'eq))))
+  "Return html-elements under NODE matching SELECTOR (string), in document
+order."
+  (let ((reached (list node)))
+    (dolist (part (parse-selector selector) reached)
+      (destructuring-bind (sel . combinator) part
+        (let ((set (make-hash-table :test 'eq)))
+          (dolist (element reached)
+            (setf (gethash element set) t))
+          (setf reached (%select-step node set combinator sel)))))))
