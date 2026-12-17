@@ -4,12 +4,14 @@ Lenient **HTML** parse / serialize / query for [cl-stack](https://github.com/ega
 
 | System | Role | OCI |
 |--------|------|-----|
-| `html-protocol` (`stack-html`) | CLOS nodes, `parse` / `serialize`, tiny CSS `select`, `escape-text` / `escape-attribute`, `safe-html`, `safe-url`, `safe-markup`, `safe-attribute`, `safe-in-context-p`, `escape-markup`, `markup-concat`, `decode-character-references` | **0.6.0** |
-| `html-backend-plump` | Default — [plump](https://shinmera.com/docs/plump/) | **0.1.3** |
+| `html-protocol` (`stack-html`) | CLOS nodes, `parse` / `serialize`, tiny CSS `select`, `escape-text` / `escape-attribute`, `safe-html`, `safe-url`, `safe-markup`, `safe-attribute`, `safe-in-context-p`, `escape-markup`, `markup-concat`, `decode-character-references`, `valid-html-name-p`, `*max-nesting-depth*` | **0.7.0** |
+| `html-backend-plump` | Default — [plump](https://shinmera.com/docs/plump/) | **0.2.0** |
 
-**CSS/JS stay opaque text.** `<style>` / `<script>` / `style=` / `href` / `src` are not interpreted. No cascade, no VM. `select` is a tree match (`tag`, `#id`, `.class`, descendant, `>`).
+**CSS/JS stay opaque text.** `<style>` / `<script>` / `style=` / `href` / `src` are not interpreted. No cascade, no VM. `select` is a tree match (`tag`, `#id`, `.class`, descendant, `>`), one pass over the tree per compound, results in document order.
 
 **Serialize escapes by construction.** Every text node is written with `&` `<` `>` escaped, at any depth (document-level text and fragments included); only the text children of `<script>` / `<style>` are written raw. Attribute values escape `&` `"` `<`. Attributes print in the order given to `make-html-element` or parsed; `(setf element-attr)` replaces in place or appends. Comment data is written so it cannot close the comment early: a space goes between adjacent dashes, before a leading `>` or `->`, and after a trailing `-` (data without those is unchanged).
+
+**Names and raw text are checked (0.7.0).** Names cannot be escaped, so an element or attribute name that fails `(valid-html-name-p name)` (empty, whitespace, control characters, `"` `'` `<` `>` `/` `=`) signals `html-encode-error` in `make-html-element`, `(setf element-attr)` and `serialize`. A doctype name may not hold `<` `>` or NUL. `<script>` / `<style>` text that holds `</` + the element's name (any case), or in a script `<!--` followed by `<script`, signals `html-encode-error`: written raw, it would end the element early.
 
 **Escaping and safe markup (0.2.0).** `(escape-text s [stream])` escapes `&` `<` `>`; `(escape-attribute s [stream])` escapes `&` `"` `<` (the serializer's own rules). With a stream they write there and return `nil`. `(safe-html "<b>x</b>")` marks markup as trusted: a `safe-html` value is an `html-node`, so it can sit in an element's children, and `serialize` writes its string verbatim. `element-text` skips it. Template emitters (template-backend-html) and canvas-protocol share it.
 
@@ -37,6 +39,8 @@ Lenient **HTML** parse / serialize / query for [cl-stack](https://github.com/ega
 Since 0.5.0 these functions, `escape-text` and `escape-attribute` are thin wrappers over [encoding-protocol](https://github.com/egao1980/encoding-protocol)'s `:html` / `:html-attribute` family (`decode-html`, `encode-html`, `html-character-reference-at`, `html-named-character-reference`). `html-parse-issue` and its readers are encoding-protocol's symbols, re-exported, so a handler on `stack-html:html-parse-issue` sees issues from either API. The WHATWG table, the html5lib corpora and their tests live there.
 
 **Parse drops empty text nodes**, so `<script src="x.js"></script>` has no children.
+
+**Parse limits and WHATWG fixes (0.7.0, plump backend 0.2.0).** Nesting deeper than `*max-nesting-depth*` (default 512) signals `html-parse-error`. A repeated attribute keeps its first value. An end tag with no open element is dropped, and a `/` after a tag name reads as whitespace (`<img/src=x>` is an `img`). Attributes whose names cannot be serialized (a quote or `<` in them) are dropped.
 
 ```lisp
 (asdf:load-system "html-backend-plump")

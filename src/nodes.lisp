@@ -137,11 +137,39 @@ spelling for a name in *SVG-CAMEL-CASE-ELEMENTS*, else lowercased."
 spelling for a name in *SVG-CAMEL-CASE-ATTRIBUTES*, else lowercased."
   (%canonical-name name *svg-camel-case-attributes*))
 
+;;; Names. Text and attribute values are escaped; names cannot be, so a name
+;;; that would end the tag or start another attribute is refused
+;;; (html-encode-error) when an element is built and when it is written.
+
+(defun %name-char-ok-p (char)
+  (let ((code (char-code char)))
+    (not (or (< code #x20)
+             (<= #x7F code #x9F)
+             (find char " \"'<>/=")))))
+
+(defun valid-html-name-p (name)
+  "True when NAME is a non-empty string that can be written as an element or
+attribute name: no whitespace, control characters, or any of \" ' < > / =."
+  (and (stringp name)
+       (plusp (length name))
+       (every #'%name-char-ok-p name)))
+
+(defun %check-name (name kind)
+  (unless (valid-html-name-p name)
+    (error 'html-encode-error
+           :message (format nil "invalid ~A name ~S" kind name)))
+  name)
+
+(defun %check-attribute-names (attributes)
+  (dolist (pair attributes attributes)
+    (%check-name (car pair) "attribute")))
+
 (defun make-html-element (name &key attributes children)
-  "An element named (CANONICAL-ELEMENT-NAME NAME). ATTRIBUTES are kept as given."
+  "An element named (CANONICAL-ELEMENT-NAME NAME). ATTRIBUTES are kept as given.
+Signals HTML-ENCODE-ERROR for a name that fails VALID-HTML-NAME-P."
   (make-instance 'html-element
-                 :name (canonical-element-name name)
-                 :attributes attributes
+                 :name (%check-name (canonical-element-name name) "element")
+                 :attributes (%check-attribute-names attributes)
                  :children children))
 
 (defun void-element-p (name)
@@ -166,7 +194,7 @@ spelling for a name in *SVG-CAMEL-CASE-ATTRIBUTES*, else lowercased."
   (cdr (assoc name (html-element-attributes element) :test #'string-equal)))
 
 (defun (setf element-attr) (value element name)
-  (let* ((key (canonical-attribute-name name))
+  (let* ((key (%check-name (canonical-attribute-name name) "attribute"))
          (cell (assoc key (html-element-attributes element) :test #'string-equal)))
     ;; Non-destructive: the alist may be shared with the caller (or a literal).
     ;; New attributes go at the end, so serialization keeps insertion order.

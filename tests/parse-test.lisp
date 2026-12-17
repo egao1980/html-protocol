@@ -76,10 +76,12 @@
          (root (html-backend-plump::%parse-ordered "<div b=1 a=2><i z=1 y=2></i></div>"))
          (div (aref (plump:children root) 0))
          (i (aref (plump:children div) 0)))
-    (ok (equal '("b" "a") (gethash div html-backend-plump::*attribute-order*)))
-    (ok (equal '("z" "y") (gethash i html-backend-plump::*attribute-order*)))
+    (ok (equal '(("b" . "1") ("a" . "2"))
+               (gethash div html-backend-plump::*attribute-order*)))
+    (ok (equal '(("z" . "1") ("y" . "2"))
+               (gethash i html-backend-plump::*attribute-order*)))
     ;; reverse the record: the alist must follow it, not the table
-    (setf (gethash div html-backend-plump::*attribute-order*) '("a" "b"))
+    (setf (gethash div html-backend-plump::*attribute-order*) '(("a" . "2") ("b" . "1")))
     (ok (equal '(("a" . "2") ("b" . "1"))
                (html-backend-plump::%attr-alist div)))))
 
