@@ -6,8 +6,8 @@ With STREAM: write there and return NIL; else return a new string.
 ENCODING-PROTOCOL:ENCODE-HTML."
   (encoding-protocol:encode-html string :stream stream))
 
-(defun %escape-text (string)
-  (escape-text string))
+(defun %escape-text (string &optional stream)
+  (escape-text string stream))
 
 (defun escape-attribute (string &optional stream)
   "STRING with & \" < written as character references, for a double-quoted
@@ -94,41 +94,39 @@ not safe there has its string escaped; anything else as before."
              :message (format nil "~A text would end the element early: ~S"
                               name text)))))
 
+(defun %write-start-tag (element stream)
+  "Write the start tag and return the name to close, or NIL for a void element."
+  (let ((name (%check-name (html-element-name element) "element")))
+    (when (opaque-text-element-p name)
+      (%check-opaque-text name (html-element-children element)))
+    (write-char #\< stream)
+    (write-string name stream)
+    (%write-attrs element stream)
+    (write-char #\> stream)
+    (unless (html-element-void-p element) name)))
+
 (defun %serialize-node (node stream)
-  (etypecase node
-    (html-document
-     (dolist (child (html-document-children node))
-       (%serialize-node child stream)))
-    (html-doctype
-     (format stream "<!DOCTYPE ~A>" (%check-doctype-name (html-doctype-name node))))
-    (html-comment
-     (write-string "<!--" stream)
-     (%write-comment-data (html-comment-data node) stream)
-     (write-string "-->" stream))
-    (html-text
-     (write-string (%escape-text (html-text-data node)) stream))
-    (html-element
-     (let ((name (%check-name (html-element-name node) "element"))
-           (opaque (opaque-text-element-p node)))
-       (when opaque
-         (%check-opaque-text name (html-element-children node)))
-       (write-char #\< stream)
-       (write-string name stream)
-       (%write-attrs node stream)
-       (cond
-         ((html-element-void-p node)
-          (write-string ">" stream))
-         (t
-          (write-char #\> stream)
-          (dolist (child (html-element-children node))
-            (cond
-              ((and opaque (html-text-p child))
-               (write-string (html-text-data child) stream))
-              (t
-               (%serialize-node child stream))))
-          (format stream "</~A>" name)))))
-    (safe-html
-     (write-string (safe-html-string node) stream))))
+  (flet ((start (element)
+           (%write-start-tag element stream))
+         (end (name)
+           (write-string "</" stream)
+           (write-string name stream)
+           (write-char #\> stream))
+         (write-leaf (leaf parent)
+           (etypecase leaf
+             (html-doctype
+              (format stream "<!DOCTYPE ~A>" (%check-doctype-name (html-doctype-name leaf))))
+             (html-comment
+              (write-string "<!--" stream)
+              (%write-comment-data (html-comment-data leaf) stream)
+              (write-string "-->" stream))
+             (html-text
+              (if (opaque-text-element-p parent)
+                  (write-string (html-text-data leaf) stream)
+                  (%escape-text (html-text-data leaf) stream)))
+             (safe-html
+              (write-string (safe-html-string leaf) stream)))))
+    (%walk-html node #'start #'write-leaf #'end)))
 
 (defun serialize-document (document &key stream)
   "Serialize DOCUMENT to a string, or STREAM."
