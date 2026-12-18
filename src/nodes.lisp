@@ -207,26 +207,46 @@ Signals HTML-ENCODE-ERROR for a name that fails VALID-HTML-NAME-P."
                       (list (cons key value)))))
     value))
 
+(defun %walk-html (root enter-element visit-leaf &optional leave-element)
+  "Walk in document order. ENTER-ELEMENT returns NIL to skip the subtree,
+or a value passed to VISIT-LEAF for direct children and to LEAVE-ELEMENT
+after the last child. Documents have no enclosing tag."
+  (let ((siblings (list root))
+        (parent nil)
+        (stack nil))
+    ;; Keep tails of the original lists. A wide node costs one stack frame.
+    (flet ((descend (children tag)
+             (push (cons parent siblings) stack)
+             (setf parent tag
+                   siblings children)))
+      (loop
+        (cond
+          (siblings
+           (let ((node (pop siblings)))
+             (typecase node
+               (html-document (descend (html-document-children node) nil))
+               (html-element
+                (let ((tag (funcall enter-element node)))
+                  (when tag (descend (html-element-children node) tag))))
+               (t (funcall visit-leaf node parent)))))
+          (stack
+           (when (and parent leave-element)
+             (funcall leave-element parent))
+           (destructuring-bind (tag . rest) (pop stack)
+             (setf parent tag
+                   siblings rest)))
+          (t (return)))))))
+
 (defun element-text (node)
-  "Concatenated descendant text. script/style stay opaque (their text children only)."
-  (labels ((fold (children acc)
-             ;; Left fold: ACC holds the strings in reverse document order.
-             (reduce (lambda (acc child) (walk child acc)) children
-                     :initial-value acc))
-           (walk (n acc)
-             (cond
-               ((html-text-p n)
-                (cons (html-text-data n) acc))
-               ((html-element-p n)
-                (if (opaque-text-element-p n)
-                    (append (reverse (mapcar #'html-text-data
-                                             (remove-if-not #'html-text-p
-                                                            (html-element-children n))))
-                            acc)
-                    (fold (html-element-children n) acc)))
-               ((html-document-p n)
-                (fold (html-document-children n) acc))
-               (t acc))))
-    (with-output-to-string (out)
-      (dolist (s (nreverse (walk node nil)))
-        (write-string s out)))))
+  "Concatenated descendant text. For script/style, include direct text only."
+  (with-output-to-string (out)
+    (labels ((write-text (child &optional parent)
+               (declare (ignore parent))
+               (when (html-text-p child)
+                 (write-string (html-text-data child) out)))
+             (enter (element)
+               (if (opaque-text-element-p element)
+                   (dolist (child (html-element-children element))
+                     (write-text child))
+                   t)))
+      (%walk-html node #'enter #'write-text))))

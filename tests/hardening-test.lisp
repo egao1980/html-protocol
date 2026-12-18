@@ -100,11 +100,27 @@ sets slots itself would."
 
 ;;; #26: select is linear in the tree per compound.
 
-(defun %nested-divs (n)
-  (let ((inner nil))
-    (dotimes (i n)
-      (setf inner (make-html-element "div" :children (and inner (list inner)))))
-    (%doc inner)))
+(defun %nested-divs (n &optional inner)
+  (dotimes (i n)
+    (setf inner (make-html-element "div" :children (and inner (list inner)))))
+  (%doc inner))
+
+(deftest deep-built-tree
+  (let* ((depth 100000)
+         (doc (%nested-divs depth (make-instance 'html-text :data "x&y")))
+         (markup (serialize doc)))
+    (ok (string= "x&y" (element-text doc)))
+    (ok (string= markup (concatenate 'string (%rep "<div>" depth)
+                                     "x&amp;y" (%rep "</div>" depth))))))
+
+(deftest tree-walk-preserves-sibling-order
+  (flet ((txt (data) (make-instance 'html-text :data data)))
+    (let ((doc (%doc (txt "a") (%el "div" (%el "br" (txt "b"))
+                                    (%el "script" (txt "<") (%el "i" (txt "&"))))
+                     (txt ">"))))
+      (ok (string= "ab<>" (element-text doc)))
+      (ok (string= "a<div><br><script><<i>&amp;</i></script></div>&gt;"
+                   (serialize doc))))))
 
 (deftest select-descendant-chain-is-linear
   (let* ((doc (%nested-divs 2000))
