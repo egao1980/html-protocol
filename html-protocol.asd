@@ -20,7 +20,7 @@
   :in-order-to ((test-op (test-op "html-protocol/tests"))))
 
 (defsystem "html-protocol/tests"
-  :depends-on ("html-protocol" "html-backend-plump" (:version "rove" "0.11.1"))
+  :depends-on ("html-protocol" "html-backend-plump" (:version "rove" "0.15.1") (:version "rove-fixtures" "0.1.2"))
   :pathname "tests"
   :serial t
   :components ((:file "package")
